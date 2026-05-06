@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WorkLog">
+<meta name="theme-color" content="#0f172a">
+<title>Sales WorkLog</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{font-family:'Hiragino Sans','Noto Sans JP',sans-serif;background:#0f172a;color:#f1f5f9;min-height:100vh;max-width:430px;margin:0 auto;position:relative;}
+  input,textarea,select{font-family:inherit;color:#f1f5f9;}
+  button{font-family:inherit;cursor:pointer;}
+
+  /* Header */
+  #header{padding:env(safe-area-inset-top) 20px 0;padding-top:calc(env(safe-area-inset-top) + 16px);}
+  .sub-label{font-size:10px;color:#475569;letter-spacing:2px;margin-bottom:3px;}
+  .date-big{font-size:22px;font-weight:700;color:#f8fafc;}
+
+  /* Summary bar */
+  #summary-bar{display:none;margin:10px 0 0;background:#1e293b;border-radius:12px;padding:9px 16px;display:flex;}
+  .sum-item{flex:1;text-align:center;border-right:1px solid #334155;}
+  .sum-item:last-child{border-right:none;}
+  .sum-label{font-size:10px;color:#475569;margin-bottom:3px;}
+  .sum-val{font-size:14px;font-weight:700;}
+
+  /* Category bar */
+  #cat-bar{margin:8px 0 0;}
+  #cat-bar-track{height:8px;border-radius:4px;overflow:hidden;display:flex;gap:1px;}
+  #cat-bar-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+  .cat-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:4px;}
+  .cat-legend-item{font-size:10px;color:#64748b;display:flex;align-items:center;}
+
+  /* Alert */
+  .sonota-alert{margin-top:6px;background:#7f1d1d55;border-radius:6px;padding:4px 10px;font-size:11px;color:#f87171;}
+
+  /* Content */
+  #content{padding:0 16px calc(90px + env(safe-area-inset-bottom));overflow-y:auto;height:calc(100vh - 200px);}
+
+  /* Log entries */
+  .pri-section{margin-bottom:4px;}
+  .pri-header{display:flex;align-items:center;gap:8px;margin:14px 0 8px;}
+  .pri-badge{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff;flex-shrink:0;}
+  .pri-desc{color:#64748b;font-size:11px;}
+  .entry-card{background:#1e293b;border-radius:12px;padding:12px 14px;margin-bottom:8px;border-left:3px solid transparent;position:relative;}
+  .entry-title{font-size:14px;font-weight:600;margin-bottom:5px;}
+  .entry-tags{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:4px;}
+  .tag{font-size:11px;padding:2px 8px;border-radius:5px;}
+  .tag-major{font-weight:600;}
+  .tag-minor{background:#0f172a;color:#64748b;}
+  .tag-time{color:#475569;}
+  .time-diff{display:flex;gap:8px;align-items:center;margin-top:4px;background:#0f172a;border-radius:6px;padding:4px 10px;width:fit-content;}
+  .time-diff span{font-size:11px;}
+  .entry-note{color:#64748b;font-size:12px;margin-top:6px;line-height:1.5;}
+  .del-btn{position:absolute;top:10px;right:10px;background:none;border:none;color:#334155;font-size:18px;line-height:1;}
+
+  /* Empty state */
+  .empty{text-align:center;padding:60px 0;color:#475569;}
+  .empty-icon{font-size:36px;margin-bottom:10px;}
+
+  /* Form */
+  .form-wrap{padding-top:14px;}
+  .form-label{color:#64748b;font-size:11px;margin-bottom:5px;letter-spacing:1px;display:block;}
+  .form-input{width:100%;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:11px 14px;font-size:14px;outline:none;margin-bottom:14px;display:block;color:#f1f5f9;}
+  .form-input::placeholder{color:#475569;}
+  textarea.form-input{resize:none;}
+  .chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+  .chip{padding:7px 14px;border-radius:20px;border:1.5px solid #334155;background:#1e293b;color:#64748b;font-size:12px;transition:all .15s;}
+  .chip.active{font-weight:700;}
+  .row2{display:flex;gap:10px;}
+  .row2 > div{flex:1;}
+  .submit-btn{width:100%;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:700;transition:all .2s;}
+  .submit-btn.ready{background:#0ea5e9;color:#fff;}
+  .submit-btn.disabled{background:#1e293b;color:#475569;cursor:default;}
+  .save-toast{background:#064e3b;color:#6ee7b7;padding:10px;border-radius:10px;margin-bottom:12px;font-size:13px;text-align:center;display:none;}
+  .save-toast.show{display:block;}
+
+  /* Matrix picker */
+  .matrix-wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;}
+  .matrix-cell{border:2px solid #334155;border-radius:10px;padding:10px 8px;text-align:center;background:#1e293b;cursor:pointer;transition:all .15s;}
+  .matrix-cell.sel{border-color:currentColor;}
+  .matrix-cell .quad-num{font-size:20px;font-weight:800;margin-bottom:2px;}
+  .matrix-cell .quad-desc{font-size:10px;line-height:1.4;}
+  .matrix-axis{display:flex;justify-content:space-between;font-size:9px;color:#475569;margin-bottom:4px;padding:0 2px;}
+
+  /* Review */
+  .sec-title{display:flex;align-items:center;gap:8px;margin:16px 0 12px;padding-bottom:10px;border-bottom:1px solid #1e293b;}
+  .sec-title span:first-child{font-size:18px;}
+  .sec-title span:last-child{font-weight:700;font-size:15px;}
+  .good-input{border-color:#166534!important;background:#052e1699!important;}
+  .bad-input{border-color:#7f1d1d!important;background:#1c060699!important;}
+  .tmr-row{display:flex;gap:8px;margin-bottom:8px;}
+  .tmr-row input{flex:1;margin-bottom:0;}
+  .tmr-row select{background:#1e293b;border:1px solid #334155;border-radius:10px;color:#f1f5f9;padding:0 8px;font-size:13px;}
+  .add-btn{width:100%;background:none;border:1px dashed #334155;color:#64748b;padding:9px;border-radius:10px;font-size:13px;margin-bottom:16px;}
+  .tmr-card{background:#1e293b;border-radius:10px;padding:10px 14px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;border-left:3px solid transparent;}
+  .tmr-actions{display:flex;gap:8px;}
+  .tmr-start{background:none;border:none;color:#0ea5e9;font-size:12px;}
+  .tmr-del{background:none;border:none;color:#334155;font-size:17px;}
+  .tmr-no-tasks{text-align:center;color:#475569;font-size:12px;padding:12px 0;}
+
+  /* Bottom nav */
+  #nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#0f172a;border-top:1px solid #1e293b;display:flex;padding:8px 0;padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+  .nav-btn{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .nav-icon{font-size:20px;}
+  .nav-label{font-size:10px;}
+  .nav-plus{width:44px;height:44px;border-radius:50%;background:#0ea5e9;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;margin-top:-18px;box-shadow:0 4px 20px #0ea5e940;}
+  .nav-plus.active{background:#0284c7;}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+  <div class="sub-label">SALES WORK LOG</div>
+  <div class="date-big" id="date-display"></div>
+  <div id="cat-bar" style="display:none;">
+    <div id="cat-bar-track"></div>
+    <div id="cat-bar-legend"></div>
+  </div>
+  <div id="summary-bar" style="display:none;">
+    <div class="sum-item"><div class="sum-label">見積</div><div class="sum-val" id="sum-est" style="color:#7dd3fc"></div></div>
+    <div class="sum-item"><div class="sum-label">実績</div><div class="sum-val" id="sum-act"></div></div>
+    <div class="sum-item"><div class="sum-label">差異</div><div class="sum-val" id="sum-diff"></div></div>
+  </div>
+  <div id="sonota-alert" class="sonota-alert" style="display:none;"></div>
+</div>
+
+<!-- Content area -->
+<div id="content"></div>
+
+<!-- Bottom nav -->
+<div id="nav">
+  <button class="nav-btn" onclick="switchTab('log')">
+    <span class="nav-icon">📋</span>
+    <span class="nav-label" id="nav-log" style="color:#0ea5e9">ログ</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('add')">
+    <div class="nav-plus" id="nav-plus-btn">+</div>
+    <span class="nav-label" id="nav-add" style="color:#475569">記録</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('review')">
+    <span class="nav-icon">🌙</span>
+    <span class="nav-label" id="nav-review" style="color:#475569">振り返り</span>
+  </button>
+</div>
+
+<script>
+// ─── Data ───────────────────────────────────────────────
+const CATEGORY_MAP = {
+  "営業":    ["新規営業","ルート営業","移動","アフターフォロー","展示会"],
+  "打合せ":  ["報連相","商談・面談","勉強会","突発ミーティング"],
+  "資料作成":["提案書","見積書","社内資料","補助金資料","情報収集"],
+  "事務処理":["SF入力","交通費精算","日報・月報","請求書確認"],
+  "メール":  ["メール(対外)","メール(社内)","メールチェック"],
+  "その他":  ["ランチ","休憩","その他"],
+};
+const MAJOR_CATS = Object.keys(CATEGORY_MAP);
+const MAJOR_COLORS = {
+  "営業":"#0ea5e9","打合せ":"#a855f7","資料作成":"#f59e0b",
+  "事務処理":"#10b981","メール":"#64748b","その他":"#6b7280"
+};
+
+// 優先度マトリクス（緊急×重要）
+const MATRIX = [
+  { q:"①", label:"緊急×重要",     urgency:1, importance:1, color:"#ef4444", hint:"今すぐやる" },
+  { q:"②", label:"緊急×重要でない", urgency:1, importance:0, color:"#f97316", hint:"素早く片付ける" },
+  { q:"③", label:"重要×緊急でない", urgency:0, importance:1, color:"#0ea5e9", hint:"計画的に進める" },
+  { q:"④", label:"どちらでもない",  urgency:0, importance:0, color:"#6b7280", hint:"後回しor削除" },
+];
+
+const todayStr = () => new Date().toISOString().slice(0,10);
+const timeNow  = () => new Date().toTimeString().slice(0,5);
+const fmtMin   = m => {
+  if(m===null||m===undefined||isNaN(m)) return "-";
+  return m<60 ? m+"分" : Math.floor(m/60)+"h"+(m%60>0?m%60+"m":"");
+};
+const calcDur  = (s,e) => {
+  if(!s||!e) return null;
+  const[sh,sm]=s.split(":").map(Number),[eh,em]=e.split(":").map(Number);
+  return Math.max(0,(eh*60+em)-(sh*60+sm));
+};
+
+let entries      = JSON.parse(localStorage.getItem("wl-entries-pwa") || "[]");
+let tomorrowTasks= JSON.parse(localStorage.getItem("wl-tomorrow-pwa") || "[]");
+let reviewData   = JSON.parse(localStorage.getItem("wl-review-pwa-"+todayStr()) || '{"good":"","bad":""}');
+
+const saveEntries  = () => localStorage.setItem("wl-entries-pwa", JSON.stringify(entries));
+const saveTomorrow = () => localStorage.setItem("wl-tomorrow-pwa", JSON.stringify(tomorrowTasks));
+const saveReview   = () => localStorage.setItem("wl-review-pwa-"+todayStr(), JSON.stringify(reviewData));
+
+// ─── Form state ─────────────────────────────────────────
+let form = emptyForm();
+function emptyForm(){
+  return { task:"", majorCat:"営業", minorCat:"新規営業", quadrant:0,
+           startTime:timeNow(), endTime:"", note:"", estMin:"", date:todayStr() };
+}
+
+// ─── Tabs ───────────────────────────────────────────────
+let currentTab = "log";
+function switchTab(tab){
+  currentTab = tab;
+  ["log","add","review"].forEach(t=>{
+    document.getElementById("nav-"+t).style.color = t===tab ? "#0ea5e9" : "#475569";
+  });
+  document.getElementById("nav-plus-btn").style.background = tab==="add" ? "#0284c7" : "#0ea5e9";
+  render();
+}
+
+// ─── Header ─────────────────────────────────────────────
+function renderHeader(){
+  document.getElementById("date-display").textContent =
+    new Date().toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short"});
+
+  const today = entries.filter(e=>e.date===todayStr());
+  const withEst = today.filter(e=>e.estMin && e.dur!==null);
+  const totalEst = withEst.reduce((s,e)=>s+e.estMin,0);
+  const totalAct = withEst.reduce((s,e)=>s+e.dur,0);
+  const diff = totalAct - totalEst;
+
+  // Summary bar
+  const sb = document.getElementById("summary-bar");
+  if(withEst.length>0){
+    sb.style.display="flex";
+    document.getElementById("sum-est").textContent = fmtMin(totalEst);
+    document.getElementById("sum-act").textContent = fmtMin(totalAct);
+    const dv = document.getElementById("sum-diff");
+    dv.textContent = (diff>0?"+":"")+fmtMin(diff);
+    dv.style.color = diff>0?"#f87171":diff<0?"#4ade80":"#64748b";
+  } else { sb.style.display="none"; }
+
+  // Cat bar
+  const summary = MAJOR_CATS.map(m=>({
+    m, min: today.filter(e=>e.majorCat===m&&e.dur).reduce((s,e)=>s+e.dur,0)
+  })).filter(x=>x.min>0).sort((a,b)=>b.min-a.min);
+  const totalAll = summary.reduce((s,x)=>s+x.min,0);
+  const catBar = document.getElementById("cat-bar");
+  if(totalAll>0){
+    catBar.style.display="block";
+    document.getElementById("cat-bar-track").innerHTML =
+      summary.map(({m,min})=>`<div style="flex:${min};background:${MAJOR_COLORS[m]}"></div>`).join("");
+    document.getElementById("cat-bar-legend").innerHTML =
+      summary.map(({m,min})=>`<div class="cat-legend-item"><span class="cat-dot" style="background:${MAJOR_COLORS[m]}"></span>${m} ${fmtMin(min)}</div>`).join("");
+
+    const sonotaItem = summary.find(x=>x.m==="その他");
+    const ratio = sonotaItem ? Math.round((sonotaItem.min/totalAll)*100) : 0;
+    const alert = document.getElementById("sonota-alert");
+    if(ratio>30){ alert.style.display="block"; alert.textContent=`⚠️ 「その他」が${ratio}%。3割超えは要注意！`; }
+    else { alert.style.display="none"; }
+  } else { catBar.style.display="none"; document.getElementById("sonota-alert").style.display="none"; }
+}
+
+// ─── Render ─────────────────────────────────────────────
+function render(){
+  renderHeader();
+  const c = document.getElementById("content");
+  if(currentTab==="log")    c.innerHTML = renderLog();
+  else if(currentTab==="add") c.innerHTML = renderAdd();
+  else                        c.innerHTML = renderReview();
+  attachHandlers();
+}
+
+// ─── LOG ────────────────────────────────────────────────
+function renderLog(){
+  const today = entries.filter(e=>e.date===todayStr())
+                       .sort((a,b)=>a.startTime.localeCompare(b.startTime));
+  if(!today.length) return `<div class="empty"><div class="empty-icon">📋</div><div>まだログがありません</div></div>`;
+
+  return MATRIX.map(mx=>{
+    const items = today.filter(e=>e.quadrant===MATRIX.indexOf(mx));
+    if(!items.length) return "";
+    const cards = items.map(e=>{
+      const d = (e.estMin&&e.dur!==null) ? e.dur-e.estMin : null;
+      const mc = MAJOR_COLORS[e.majorCat]||"#64748b";
+      return `
+      <div class="entry-card" style="border-left-color:${mx.color}">
+        <button class="del-btn" onclick="deleteEntry(${e.id})">×</button>
+        <div class="entry-title">${e.task}</div>
+        <div class="entry-tags">
+          <span class="tag tag-major" style="background:${mc}33;color:${mc}">${e.majorCat}</span>
+          <span class="tag tag-minor">${e.minorCat||""}</span>
+          ${e.startTime?`<span class="tag tag-time">${e.startTime}${e.endTime?"→"+e.endTime:""}</span>`:""}
+        </div>
+        ${(e.estMin||e.dur!==null)?`
+        <div class="time-diff">
+          ${e.estMin?`<span style="color:#7dd3fc">見積 ${fmtMin(e.estMin)}</span>`:""}
+          ${e.dur!==null?`<span style="color:#94a3b8">実績 ${fmtMin(e.dur)}</span>`:""}
+          ${d!==null?`<span style="color:${d>5?"#f87171":d<-5?"#4ade80":"#64748b"};font-weight:700">${d>0?"+"+fmtMin(d):d<0?"-"+fmtMin(Math.abs(d)):"±0"}</span>`:""}
+        </div>`:""}
+        ${e.note?`<div class="entry-note">${e.note}</div>`:""}
+      </div>`;
+    }).join("");
+    return `
+    <div class="pri-section">
+      <div class="pri-header">
+        <div class="pri-badge" style="background:${mx.color}">${mx.q}</div>
+        <span class="pri-desc">${mx.label} — ${mx.hint}</span>
+      </div>
+      ${cards}
+    </div>`;
+  }).join("");
+}
+
+// ─── ADD ────────────────────────────────────────────────
+function renderAdd(){
+  const minors = (CATEGORY_MAP[form.majorCat]||[]).map(c=>
+    `<button class="chip${form.minorCat===c?" active":""}" style="${form.minorCat===c?"border-color:#38bdf8;background:#0c4a6e;color:#7dd3fc":""}"
+     onclick="setMinor('${c}')">${c}</button>`).join("");
+
+  const majors = MAJOR_CATS.map(m=>{
+    const mc = MAJOR_COLORS[m];
+    const sel = form.majorCat===m;
+    return `<button class="chip${sel?" active":""}" style="${sel?`border-color:${mc};background:${mc}33;color:${mc};`:""}"
+     onclick="setMajor('${m}')">${m}</button>`;
+  }).join("");
+
+  const mxCells = MATRIX.map((mx,i)=>{
+    const sel = form.quadrant===i;
+    return `<div class="matrix-cell${sel?" sel":""}" style="${sel?`border-color:${mx.color};background:${mx.color}22;color:${mx.color}`:`color:#64748b`}"
+     onclick="setQuad(${i})">
+      <div class="quad-num">${mx.q}</div>
+      <div class="quad-desc">${mx.label}<br><span style="font-size:9px">${mx.hint}</span></div>
+    </div>`;
+  }).join("");
+
+  const ready = form.task.trim().length>0;
+  return `
+  <div class="form-wrap">
+    <div id="save-toast" class="save-toast">✓ 保存しました</div>
+
+    <label class="form-label">タスク内容 *</label>
+    <input class="form-input" id="f-task" value="${esc(form.task)}" placeholder="例：○○商事 訪問、提案書作成...">
+
+    <label class="form-label">優先度（緊急×重要マトリクス）</label>
+    <div class="matrix-axis"><span>←重要でない｜重要→</span></div>
+    <div class="matrix-wrap">${mxCells}</div>
+
+    <label class="form-label">大項目</label>
+    <div class="chip-row">${majors}</div>
+
+    <label class="form-label">小項目</label>
+    <div class="chip-row">${minors}</div>
+
+    <label class="form-label">⏱ 見積時間（分）</label>
+    <input class="form-input" id="f-est" type="number" value="${form.estMin}" placeholder="例：30">
+
+    <div class="row2">
+      <div><label class="form-label">開始</label><input class="form-input" id="f-start" type="time" value="${form.startTime}"></div>
+      <div><label class="form-label">終了</label><input class="form-input" id="f-end" type="time" value="${form.endTime}"></div>
+    </div>
+
+    <label class="form-label">メモ</label>
+    <textarea class="form-input" id="f-note" rows="3" placeholder="次のアクション、気づきなど...">${esc(form.note)}</textarea>
+
+    <button class="submit-btn ${ready?"ready":"disabled"}" onclick="addEntry()">記録する</button>
+  </div>`;
+}
+
+// ─── REVIEW ─────────────────────────────────────────────
+function renderReview(){
+  const tmrItems = MATRIX.map((mx,qi)=>{
+    const items = tomorrowTasks.filter(t=>t.quadrant===qi);
+    if(!items.length) return "";
+    return `<div style="margin-bottom:12px">
+      <div style="color:${mx.color};font-size:11px;font-weight:700;margin-bottom:6px">${mx.q} ${mx.label}</div>
+      ${items.map(t=>`
+      <div class="tmr-card" style="border-left-color:${mx.color}">
+        <div>
+          <div style="color:#f1f5f9;font-size:13px">${t.task}</div>
+          <div style="color:${MAJOR_COLORS[t.majorCat]||"#64748b"};font-size:11px;margin-top:2px">${t.majorCat||""}</div>
+        </div>
+        <div class="tmr-actions">
+          <button class="tmr-start" onclick="startTmr(${t.id})">▶記録</button>
+          <button class="tmr-del" onclick="deleteTmr(${t.id})">×</button>
+        </div>
+      </div>`).join("")}
+    </div>`;
+  }).join("");
+
+  return `
+  <div>
+    <div class="sec-title"><span>✨</span><span>今日の振り返り</span></div>
+    <label class="form-label">✅ 良かった点・成果</label>
+    <textarea class="form-input good-input" id="r-good" rows="4" placeholder="うまくいったこと、アポが取れた、提案が刺さったなど...">${esc(reviewData.good)}</textarea>
+    <label class="form-label">🔄 反省・改善したいこと</label>
+    <textarea class="form-input bad-input" id="r-bad" rows="4" placeholder="次回やり方を変えること、無駄だった時間など...">${esc(reviewData.bad)}</textarea>
+
+    <div class="sec-title"><span>📌</span><span>明日やること</span></div>
+    <div class="tmr-row">
+      <input class="form-input" id="tmr-task" placeholder="タスクを追加...">
+      <select id="tmr-quad">
+        ${MATRIX.map((mx,i)=>`<option value="${i}">${mx.q} ${mx.hint}</option>`).join("")}
+      </select>
+    </div>
+    <select class="form-input" id="tmr-major" style="margin-bottom:8px">
+      ${MAJOR_CATS.map(m=>`<option>${m}</option>`).join("")}
+    </select>
+    <button class="add-btn" onclick="addTmr()">＋ 追加</button>
+
+    ${tomorrowTasks.length===0?`<div class="tmr-no-tasks">明日のタスクがまだありません</div>`:""}
+    ${tmrItems}
+  </div>`;
+}
+
+// ─── Handlers ───────────────────────────────────────────
+function attachHandlers(){
+  const get = id => document.getElementById(id);
+  if(currentTab==="add"){
+    get("f-task")?.addEventListener("input",e=>{form.task=e.target.value;updateSubmitBtn();});
+    get("f-est") ?.addEventListener("input",e=>form.estMin=e.target.value);
+    get("f-start")?.addEventListener("change",e=>form.startTime=e.target.value);
+    get("f-end")  ?.addEventListener("change",e=>form.endTime=e.target.value);
+    get("f-note") ?.addEventListener("input",e=>form.note=e.target.value);
+  }
+  if(currentTab==="review"){
+    get("r-good")?.addEventListener("input",e=>{reviewData.good=e.target.value;saveReview();});
+    get("r-bad") ?.addEventListener("input",e=>{reviewData.bad=e.target.value;saveReview();});
+  }
+}
+function updateSubmitBtn(){
+  const btn = document.querySelector(".submit-btn");
+  if(!btn) return;
+  const ready = form.task.trim().length>0;
+  btn.className = "submit-btn "+(ready?"ready":"disabled");
+}
+
+function setMajor(m){ form.majorCat=m; form.minorCat=CATEGORY_MAP[m][0]; render(); }
+function setMinor(c){ form.minorCat=c; render(); }
+function setQuad(i){  form.quadrant=i; render(); }
+
+function addEntry(){
+  if(!form.task.trim()) return;
+  const task = document.getElementById("f-task")?.value || form.task;
+  const est  = document.getElementById("f-est")?.value;
+  const s    = document.getElementById("f-start")?.value || form.startTime;
+  const e    = document.getElementById("f-end")?.value   || form.endTime;
+  const note = document.getElementById("f-note")?.value  || form.note;
+  const dur  = calcDur(s,e);
+  const entry = { ...form, task, note,
+    id: Date.now(), dur,
+    estMin: est ? parseInt(est) : null,
+    startTime: s, endTime: e };
+  entries.unshift(entry);
+  saveEntries();
+  form = emptyForm();
+  switchTab("log");
+}
+
+function deleteEntry(id){
+  entries = entries.filter(e=>e.id!==id);
+  saveEntries(); render();
+}
+
+function addTmr(){
+  const task = document.getElementById("tmr-task")?.value.trim();
+  if(!task) return;
+  const qi   = parseInt(document.getElementById("tmr-quad")?.value||0);
+  const maj  = document.getElementById("tmr-major")?.value||"営業";
+  tomorrowTasks.push({ id:Date.now(), task, quadrant:qi, majorCat:maj });
+  saveTomorrow(); render();
+}
+function deleteTmr(id){ tomorrowTasks=tomorrowTasks.filter(t=>t.id!==id); saveTomorrow(); render(); }
+function startTmr(id){
+  const t = tomorrowTasks.find(t=>t.id===id);
+  if(!t) return;
+  tomorrowTasks = tomorrowTasks.filter(t=>t.id!==id);
+  saveTomorrow();
+  form = emptyForm();
+  form.task = t.task;
+  form.quadrant = t.quadrant||0;
+  form.majorCat = t.majorCat||"営業";
+  form.minorCat = CATEGORY_MAP[form.majorCat][0];
+  switchTab("add");
+}
+
+const esc = s => (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+// ─── Init ───────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
